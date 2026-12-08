@@ -279,14 +279,40 @@
     $("ms-btn-text").textContent = bt;
     renderResponseList(recs);
   }
+  var responseRecs = [];
+  function responseCells(r) {
+    var debts = Array.isArray(r.q4) && r.q4.length ? r.q4.join(", ") : "";
+    return [shortDate(r.submitted_date), stateName(r.state), r.q1 || "", r.q2 || "", r.q3 || "", debts];
+  }
   function renderResponseList(recs) {
+    responseRecs = recs;
     $("response-scope").textContent = selected.size ? $("ms-btn-text").textContent : "All states";
     $("response-rows").innerHTML = recs.map(function (r) {
-      var debts = Array.isArray(r.q4) && r.q4.length ? r.q4.join(", ") : "—";
-      return "<tr><td>" + esc(shortDate(r.submitted_date)) + "</td><td>" + esc(stateName(r.state)) +
-        "</td><td>" + esc(r.q1 || "—") + "</td><td>" + esc(r.q2 || "—") + "</td><td>" + esc(r.q3 || "—") +
-        "</td><td>" + esc(debts) + "</td></tr>";
+      return "<tr>" + responseCells(r).map(function (c) {
+        return "<td>" + esc(c || "—") + "</td>";
+      }).join("") + "</tr>";
     }).join("") || '<tr><td colspan="6">No responses</td></tr>';
+  }
+  function csvCell(value) {
+    var s = String(value == null ? "" : value);
+    if (/[",\n\r]/.test(s)) return '"' + s.replace(/"/g, '""') + '"';
+    return s;
+  }
+  function downloadResponsesCsv() {
+    var headers = ["Submitted", "State", "Collected on assigned debt", "Fee structure", "Assigned accounts referred", "Types of debt collected"];
+    var lines = [headers.map(csvCell).join(",")];
+    responseRecs.forEach(function (r) {
+      lines.push(responseCells(r).map(csvCell).join(","));
+    });
+    var blob = new Blob(["\uFEFF" + lines.join("\r\n")], { type: "text/csv;charset=utf-8" });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement("a");
+    a.href = url;
+    a.download = "survey-responses.csv";
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
   }
   function smallMsg() { return '<div class="small-msg">' + SMALL_MSG + "</div>"; }
 
@@ -369,6 +395,7 @@
     });
     document.addEventListener("click", function (e) { if (!pop.hidden && !$("ms").contains(e.target)) open(false); });
     document.addEventListener("keydown", function (e) { if (e.key === "Escape" && !pop.hidden) { open(false); btn.focus(); } });
+    $("download-csv").addEventListener("click", downloadResponsesCsv);
     $("ms-clear").addEventListener("click", function () {
       selected.clear();
       list.querySelectorAll("li[data-state]").forEach(function (li) { li.setAttribute("aria-selected", "false"); });
